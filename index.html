@@ -574,13 +574,25 @@ async function checkAdmin(session){
   if(!session){S.admin=false;schedule();return false}
   const r=await S.sb.rpc('is_admin');S.admin=!r.error&&r.data===true;schedule();return S.admin;
 }
+function loginErr(e,email){
+  const c=String(e.code||e.error_code||'');
+  const m={
+    invalid_credentials:`Kullanıcı adı ya da şifre yanlış. Supabase'te ${email} adresli kullanıcı olduğundan ve şifrenin doğru olduğundan emin ol.`,
+    email_not_confirmed:`${email} kullanıcısı onaylanmamış. Supabase > Authentication > Users'ta kullanıcıyı sil ve "Auto Confirm User" işaretli olarak yeniden ekle.`,
+    email_provider_disabled:`Supabase'te e-posta ile giriş kapalı. Authentication > Sign In / Providers > Email'i aç.`,
+    user_banned:'Bu kullanıcı Supabase\'te engellenmiş.',
+    over_request_rate_limit:'Çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden dene.',
+    over_email_send_rate_limit:'Çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden dene.'
+  }[c];
+  return (m||'Giriş yapılamadı: '+(e.message||'bilinmeyen hata'))+(c?' (kod: '+c+')':'');
+}
 async function doLogin(){
   const user=$('#em').value.trim().toLowerCase(),password=$('#pw').value,err=$('#merr');
   if(!user||!password){err.textContent='Kullanıcı adını ve şifreyi yaz.';return}
   const email=user.includes('@')?user:user+'@'+(CFG.loginDomain||'example.com');
   err.textContent='Giriş yapılıyor…';
   const r=await S.sb.auth.signInWithPassword({email,password});
-  if(r.error){err.textContent='Kullanıcı adı ya da şifre yanlış.';return}
+  if(r.error){err.textContent=loginErr(r.error,email);return}
   if(!await checkAdmin(r.data.session)){await S.sb.auth.signOut();err.textContent='Bu hesap yönetici olarak tanımlı değil.';return}
   closeModal();toast('Yönetici modu açık.');render();
 }
