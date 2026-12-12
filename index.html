@@ -193,8 +193,8 @@ function splits(g,ts){
   return [[[a,b],[c,d]],[[a,c],[b,d]],[[a,d],[b,c]]];
 }
 function initState(o){
-  const st={cnt:{},part:{},opp:{},last:{},streak:{},idx:0};
-  for(const p of o.present){st.cnt[p]=0;st.last[p]=-99;st.streak[p]=0}
+  const st={cnt:{},part:{},opp:{},grp:{},ha:{},last:{},streak:{},idx:0};
+  for(const p of o.present){st.cnt[p]=0;st.last[p]=-99;st.streak[p]=0;st.ha[p]=0}
   for(const m of o.prior||[])applyM(st,m,true);
   for(const [p,v] of Object.entries(o.base||{}))if(p in st.cnt&&Number.isFinite(v))st.cnt[p]+=v;
   const late=(o.late||[]).filter(p=>o.present.includes(p));
@@ -212,6 +212,9 @@ function equalAdds(o,max=24){
 }
 function equalCounts(n,ts,lo=4,hi=16){const k=ts*2,out=[];if(n<k)return out;for(let c=lo;c<=hi;c++)if(c*k%n===0)out.push(c);return out}
 function bestCount(n,ts,target=10){const o=equalCounts(n,ts);if(!o.length)return target;return o.slice().sort((a,b)=>Math.abs(a-target)-Math.abs(b-target)||a-b)[0]}
+const grpKey=m=>[...m.a,...m.b].sort().join('|');
+// home minus away after this match, squared and summed: lower means fairer
+function haCost(st,a,b){let c=0;for(const x of a)c+=((st.ha[x]||0)+1)**2;for(const y of b)c+=((st.ha[y]||0)-1)**2;return c}
 function applyM(st,m,prior){
   const on=new Set([...m.a,...m.b]);
   for(const p of Object.keys(st.cnt)){
@@ -219,14 +222,17 @@ function applyM(st,m,prior){
   }
   for(const t of [m.a,m.b])if(t.length===2){const k=pairKey(t[0],t[1]);st.part[k]=(st.part[k]||0)+1}
   for(const x of m.a)for(const y of m.b){const k=pairKey(x,y);st.opp[k]=(st.opp[k]||0)+1}
+  const gk=grpKey(m);st.grp[gk]=(st.grp[gk]||0)+1;
+  for(const x of m.a)st.ha[x]=(st.ha[x]||0)+1;for(const y of m.b)st.ha[y]=(st.ha[y]||0)-1;
   st.idx++;
 }
 function cost(st,o,a,b){
   const P=(x,y)=>st.part[pairKey(x,y)]||0,O=(x,y)=>st.opp[pairKey(x,y)]||0,H=(x,y)=>(o.hist&&o.hist[pairKey(x,y)])||0;
   let c=0;
-  if(a.length===2){c+=100*(P(a[0],a[1])**2+P(b[0],b[1])**2)+2*(H(a[0],a[1])+H(b[0],b[1]))}
-  const ow=a.length===1?100:8;
-  for(const x of a)for(const y of b)c+=ow*O(x,y)**2;
+  const HO=(x,y)=>(o.histOpp&&o.histOpp[pairKey(x,y)])||0;
+  if(a.length===2){c+=100*(P(a[0],a[1])**2+P(b[0],b[1])**2)+3*(H(a[0],a[1])+H(b[0],b[1]));c+=60*(st.grp[[...a,...b].sort().join('|')]||0)**2}
+  const ow=a.length===1?100:25;
+  for(const x of a)for(const y of b){const v=O(x,y);c+=ow*v*v+HO(x,y)-(v===0?(a.length===1?0:12):0)}
   for(const p of [...a,...b]){
     const gap=st.idx-st.last[p];
     if(gap===1)c+=6*st.streak[p];
@@ -243,8 +249,10 @@ function choose(st,o){
   for(const cm of combos(pool,k-must.length)){
     const g=must.concat(cm);
     for(const [a,b] of splits(g,o.teamSize)){
-      const c=cost(st,o,a,b)+Math.random()*3;
-      if(c<bs){bs=c;best={a,b}}
+      const base=cost(st,o,a,b)+Math.random()*3,h1=haCost(st,a,b),h2=haCost(st,b,a);
+      const [x,y,h]=h1<h2||(h1===h2&&Math.random()<.5)?[a,b,h1]:[b,a,h2];
+      const c=base+3*h;
+      if(c<bs){bs=c;best={a:x,b:y}}
     }
   }
   return best;
@@ -254,11 +262,26 @@ function planScore(prior,plan,o){
   for(const m of prior.concat(plan))applyM(st,m);
   let s=0;
   for(const v of Object.values(st.part))s+=10*v*v;
-  for(const v of Object.values(st.opp))s+=(o.teamSize===1?10:1)*v*v;
+  for(const v of Object.values(st.opp))s+=(o.teamSize===1?10:3)*v*v;
+  for(const v of Object.values(st.grp))s+=v>1?20*(v-1)**2:0;
+  for(const p of o.present)s+=4*(st.ha[p]||0)**2;
+  // pairs that never face each other tonight
+  const pr=o.present;for(let i=0;i<pr.length;i++)for(let j=i+1;j<pr.length;j++)if(!st.opp[pairKey(pr[i],pr[j])])s+=o.teamSize===1?2:12;
   // consecutive streaks inside the new plan
   const st2=initState(o);
   for(const m of plan){applyM(st2,m);for(const p of [...m.a,...m.b])if(st2.streak[p]>2)s+=8*(st2.streak[p]-2)}
   return s;
+}
+// swap home and away inside planned matches while it makes everyone's home and away counts closer; pairings stay the same
+function flipHA(prior,plan){
+  const ha={},add=(m,d)=>{for(const x of m.a)ha[x]=(ha[x]||0)+d;for(const y of m.b)ha[y]=(ha[y]||0)-d};
+  for(const m of prior)add(m,1);for(const m of plan)add(m,1);
+  for(let pass=0;pass<6;pass++){let ch=false;
+    for(const m of plan){let before=0,after=0;
+      for(const x of m.a){const v=ha[x]||0;before+=v*v;after+=(v-2)**2}
+      for(const y of m.b){const v=ha[y]||0;before+=v*v;after+=(v+2)**2}
+      if(after<before){add(m,-1);[m.a,m.b]=[m.b,m.a];add(m,1);ch=true}}
+    if(!ch)break}
 }
 function planMatches(o){
   const k=o.teamSize*2;
@@ -267,6 +290,7 @@ function planMatches(o){
   for(let t=0;t<trials;t++){
     const st=initState(o),plan=[];
     for(let i=0;i<o.count;i++){const m=choose(st,o);plan.push(m);applyM(st,m)}
+    flipHA(o.prior||[],plan);
     const sc=planScore(o.prior||[],plan,o);
     if(sc<bsc){bsc=sc;best=plan}
   }
@@ -338,6 +362,11 @@ function errText(c){
 const loaded=()=>S.ready.players&&S.ready.sessions&&S.ready.matches;
 const team=ids=>ids.map(id=>esc(S.players[id]?.name||'Silinen oyuncu')).join(' & ');
 const teamH=ids=>ids.map(id=>`<span class="pn">${nm(id)}</span>`).join('<span class="amp"> & </span>');
+function histOpps(excludeSid){
+  const h={};
+  for(const m of allMatches())if(m.sessionId!==excludeSid&&isPlayed(m))for(const x of m.a)for(const y of m.b){const k=pairKey(x,y);h[k]=(h[k]||0)+1}
+  return h;
+}
 function histPartners(excludeSid){
   const h={};
   for(const m of allMatches())if(m.sessionId!==excludeSid&&isPlayed(m))for(const t of [m.a,m.b])if(t.length===2){const k=pairKey(t[0],t[1]);h[k]=(h[k]||0)+1}
@@ -403,7 +432,7 @@ function vAksam(){
     h+=`<div class="board"><span class="tag">Tüm maçlar oynandı</span><div class="vs"><div class="team">${rows[0]?nm(rows[0].id):''}</div><b>${rows[0]?rows[0].p+' P':''}</b><div class="team">akşamın lideri</div></div>${S.admin?`<p class="rest">Akşamı bitirebilir ya da maç ekleyebilirsin.</p>`:''}</div>`;
   }
   h+=`<div class="prog"><i style="width:${pct}%"></i></div><div class="progt">${played.length} / ${ms.length} maç oynandı</div></div></section>`;
-  h+=`<main><div class="wrap grid"><div><div class="card"><h2>Maç sırası</h2><ol class="fx">${ms.map(m=>fixRow(m,next&&m.id===next.id)).join('')}</ol>`;
+  h+=`<main><div class="wrap grid"><div><div class="card"><h2>Maç sırası</h2><p class="small muted" style="margin:0 0 6px">Solda ev sahibi, sağda deplasman.</p><ol class="fx">${ms.map(m=>fixRow(m,next&&m.id===next.id)).join('')}</ol>`;
   if(S.admin){
     const ea=equalAdds({present:act.playerIds.filter(p=>S.players[p]),teamSize:act.teamSize,prior:ms,base:act.base||{}},20)[0];
     h+=`<div class="row" style="margin-top:14px">${ea?`<button data-act="addn" data-v="${ea.r}">${ea.r} maç ekle (herkes ${ea.each} olur)</button>`:''}<button data-act="add1">Sadece 1 maç ekle</button><button data-act="replan-open">Kalan maçları yeniden planla</button><button class="dan" data-act="finish">Akşamı bitir</button><button class="dan" data-act="reset">Akşamı sıfırla</button></div>`;
@@ -413,12 +442,15 @@ function vAksam(){
   return h;
 }
 function balanceHtml(ids,ms,ts,base){
-  const cnt={},pc={};for(const p of ids)cnt[p]=0;base=base||{};
-  for(const m of ms){for(const p of [...m.a,...m.b])if(p in cnt)cnt[p]++;for(const t of [m.a,m.b])if(t.length===2){const k=pairKey(t[0],t[1]);pc[k]=(pc[k]||0)+1}}
+  const cnt={},pc={},oc={},hm={},aw={};for(const p of ids){cnt[p]=0;hm[p]=0;aw[p]=0}base=base||{};
+  for(const m of ms){for(const p of [...m.a,...m.b])if(p in cnt)cnt[p]++;for(const p of m.a)if(p in hm)hm[p]++;for(const p of m.b)if(p in aw)aw[p]++;for(const t of [m.a,m.b])if(t.length===2){const k=pairKey(t[0],t[1]);pc[k]=(pc[k]||0)+1}for(const x of m.a)for(const y of m.b){const k=pairKey(x,y);oc[k]=(oc[k]||0)+1}}
   const late=ids.filter(p=>base[p]>0),eff=ids.map(p=>cnt[p]+(base[p]||0)),eq=Math.min(...eff)===Math.max(...eff);
-  let h=`<p class="small muted">Fikstürdeki maç sayısı (oynanan + planlanan)</p><div class="balance">${ids.map(p=>`<span>${nm(p)}: <b>${cnt[p]}</b>${base[p]>0?'*':''}</span>`).join('')}</div>`;
+  let h=`<p class="small muted">Fikstürdeki maç sayısı (oynanan + planlanan)</p><div class="balance">${ids.map(p=>`<span>${nm(p)}: <b>${cnt[p]}</b>${base[p]>0?'*':''} <span class="muted" title="Ev sahibi / deplasman">${hm[p]}E-${aw[p]}D</span></span>`).join('')}</div>`;
   if(late.length)h+=`<p class="small muted">* Sonradan katıldı; geldiği andan itibaren diğerleriyle eşit sayılır.</p>`;
   h+=eq?`<p class="small ok">Herkes eşit sayıda maç yapıyor.</p>`:`<p class="small err">Maç sayıları eşit değil (${Math.min(...eff)} ile ${Math.max(...eff)} arası).</p>`;
+  const hd=Math.max(0,...ids.map(p=>Math.abs(hm[p]-aw[p]))),ov=[];
+  for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++)ov.push(oc[pairKey(ids[i],ids[j])]||0);
+  h+=`<p class="small">Ev sahibi ve deplasman sayısı arasındaki fark en fazla <b>${hd}</b>. Aynı iki oyuncu en fazla <b>${Math.max(0,...ov)}</b> kez rakip oldu.</p>`;
   if(ts===2){
     const vals=[];for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++)vals.push(pc[pairKey(ids[i],ids[j])]||0);
     const mx=Math.max(0,...vals),zero=vals.filter(v=>v===0).length;
@@ -456,7 +488,7 @@ function newSessionView(){
   h+=countChips(n,d.teamSize,d.count,'cnt')+`<p class="small ${ch.ok?'ok':'err'}" id="d-hint">${esc(ch.t)}</p><div class="row"><button class="pri" data-act="plan" ${n<d.teamSize*2?'disabled':''}>Fikstürü oluştur</button></div></div></div><div><div class="card"><h2>Önizleme</h2>`;
   if(d.plan){
     const ms=d.plan.map((m,i)=>({...m,order:i+1,id:'p'+i}));
-    h+=`<ol class="fx">${ms.map(m=>`<li><span class="no">${m.order}</span><span class="t">${teamH(m.a)}</span><span class="sc muted">vs</span><span class="t r">${teamH(m.b)}</span></li>`).join('')}</ol>${balanceHtml([...d.ids],ms,d.teamSize)}<div class="row"><button class="acc" data-act="start">Akşamı başlat</button><button data-act="plan">Yeniden karıştır</button></div>`;
+    h+=`<p class="small muted" style="margin:0 0 6px">Solda ev sahibi, sağda deplasman.</p><ol class="fx">${ms.map(m=>`<li><span class="no">${m.order}</span><span class="t">${teamH(m.a)}</span><span class="sc muted">vs</span><span class="t r">${teamH(m.b)}</span></li>`).join('')}</ol>${balanceHtml([...d.ids],ms,d.teamSize)}<div class="row"><button class="acc" data-act="start">Akşamı başlat</button><button data-act="plan">Yeniden karıştır</button></div>`;
   }else h+=`<p class="muted">Oyuncuları seçip “Fikstürü oluştur”a bas. Kaydetmeden önce burada görürsün.</p>`;
   return h+'</div></div></div></main>';
 }
@@ -671,7 +703,7 @@ async function saveScore(id){
 async function addMatches(r){
   const act=activeSession();if(!act)return;
   const ms=matchesOf(act.id),present=act.playerIds.filter(p=>S.players[p]);
-  const plan=planMatches({present,teamSize:act.teamSize,count:r,prior:ms,base:act.base||{},hist:histPartners(act.id),trials:r>1?150:60});
+  const plan=planMatches({present,teamSize:act.teamSize,count:r,prior:ms,base:act.base||{},hist:histPartners(act.id),histOpp:histOpps(act.id),trials:r>1?150:60});
   if(!plan||!plan.length){toast('Yeterli oyuncu yok.');return}
   let order=Math.max(0,...ms.map(m=>m.order||0));
   if(await write(async()=>{for(const m of plan){order++;await D('matches/'+act.id+'-'+String(order).padStart(2,'0')+'-'+uid().slice(-4)).set({sessionId:act.id,order,a:m.a,b:m.b,ga:null,gb:null})}}))toast(plan.length===1?order+'. maç eklendi.':plan.length+' maç eklendi.');
@@ -683,7 +715,7 @@ async function doReplan(){
   // late joiners start from the others' current count: keep that head start in the session
   const st=initState(c.o),raw=initState(Object.assign({},c.o,{late:[],base:{}})),base=Object.assign({},c.base);
   for(const p of c.late){const d=st.cnt[p]-raw.cnt[p]-(c.base[p]||0);if(d>0)base[p]=(c.base[p]||0)+d}
-  const plan=planMatches({present:c.ids,teamSize:act.teamSize,count,prior:c.played,base,hist:histPartners(act.id)});
+  const plan=planMatches({present:c.ids,teamSize:act.teamSize,count,prior:c.played,base,hist:histPartners(act.id),histOpp:histOpps(act.id)});
   const start=Math.max(0,...c.played.map(m=>m.order||0));
   const ok=await write(async()=>{
     for(const m of open)await D('matches/'+m.id).delete();
@@ -726,7 +758,7 @@ document.addEventListener('click',e=>{
   else if(a==='logout'){S.sb&&S.sb.auth.signOut();S.admin=false;render()}
   else if(a==='setpw')setPwModal();
   else if(a==='add-player')addPlayer();
-  else if(a==='plan'){const d=S.draft;d.plan=planMatches({present:[...d.ids],teamSize:d.teamSize,count:d.count,prior:[],hist:histPartners(null)});render()}
+  else if(a==='plan'){const d=S.draft;d.plan=planMatches({present:[...d.ids],teamSize:d.teamSize,count:d.count,prior:[],hist:histPartners(null),histOpp:histOpps(null)});render()}
   else if(a==='start')startSession();
   else if(a==='save')saveScore(id);
   else if(a==='edit'){S.editing=id;render()}
