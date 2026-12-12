@@ -143,8 +143,8 @@ footer{color:var(--mut);font-size:13px;padding:20px 0 40px}
 <footer><div class="wrap">Galibiyet 3, beraberlik 1, mağlubiyet 0 puan. Sıralama: puan, averaj, atılan gol. 2v2 maçlarda takımın skoru iki oyuncuya da yazılır.</div></footer>
 <div id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
 <div id="toast" role="status"></div>
-<script src="config.js"></script>
-<script src="vendor/supabase.js"></script>
+<script src="config.js?v=3"></script>
+<script src="vendor/supabase.js?v=2.120.0"></script>
 <script>
 {
 /*CORE-START*/
@@ -294,6 +294,13 @@ const weekNo=sid=>sessions().findIndex(s=>s.id===sid)+1;
 const matchesOf=sid=>Object.values(S.matches).filter(m=>validM(m)&&m.sessionId===sid).sort((a,b)=>(a.order||0)-(b.order||0));
 const allMatches=()=>sessions().flatMap(s=>matchesOf(s.id));
 const activeSession=()=>sessions().filter(s=>s.status==='active').pop();
+function errText(c){
+  if(c==='PGRST125')return 'Supabase adresi hatalı. config.js içindeki url yalnızca https://<proje>.supabase.co olmalı; sonra sayfayı Ctrl+F5 ile yenile.';
+  if(c==='PGRST205'||c==='42P01')return 'Veritabanında lig tablosu yok. Supabase SQL Editor\'de supabase/schema.sql dosyasını çalıştır.';
+  if(c==='PGRST301'||c==='401'||/api key|jwt|apikey/i.test(c))return 'Supabase anahtarı geçersiz. config.js içine Publishable key (sb_publishable_ ile başlar) yazılmalı.';
+  if(c==='42501')return 'Okuma izni yok. schema.sql dosyasını yeniden çalıştır.';
+  return 'Supabase\'e ulaşılamadı. İnternet bağlantını kontrol edip sayfayı yenile.';
+}
 const loaded=()=>S.ready.players&&S.ready.sessions&&S.ready.matches;
 const team=ids=>ids.map(nm).join(' & ');
 function histPartners(excludeSid){
@@ -318,7 +325,7 @@ function countChips(n,ts,cur,act){
 /* ---------- views ---------- */
 function vLoading(){
   if(S.noDb)return `<section class="band"><div class="wrap"><h1>Site henüz veritabanına bağlanmadı</h1><p class="kick">${S.noDb==='lib'?'Veritabanı kütüphanesi yüklenemedi. Sayfayı yenile.':'config.js dosyasındaki Supabase adresi ya da anahtarı boş. Dosyayı yeni güncellediysen birkaç dakika bekleyip sayfayı yenile (Ctrl+F5 ya da Cmd+Shift+R).'}</p></div></section>`;
-  if(S.err)return `<section class="band"><div class="wrap"><h1>Veriler şu an okunamadı</h1><p class="kick">Bağlantı kesildi (${esc(S.err)}). Sayfayı daha sonra yeniden aç.</p></div></section>`;
+  if(S.err)return `<section class="band"><div class="wrap"><h1>Veriler şu an okunamadı</h1><p class="kick">${esc(errText(S.err))} <span class="small">(kod: ${esc(S.err)})</span></p></div></section>`;
   return `<section class="band"><div class="wrap"><h1>Lig yükleniyor…</h1><p class="kick">${S.slow?'Veriler beklenenden yavaş geliyor; bağlantını kontrol et.':'Fikstür, skorlar ve puan durumu birazdan burada.'}</p></div></section>`;
 }
 function tableHtml(rows,opts={}){
@@ -708,7 +715,7 @@ let rl=0,rlBusy=false,rlAgain=false;
 async function reload(){
   if(rlBusy){rlAgain=true;return}rlBusy=true;
   try{const o=await fetchAll();S.players=o.players;S.sessions=o.sessions;S.matches=o.matches;S.ready={players:1,sessions:1,matches:1};S.err=null;S.slow=false}
-  catch(e){if(!loaded())S.err=(e&&(e.code||e.message))||'unavailable'}
+  catch(e){if(!loaded())S.err=String((e&&(e.code||e.status||e.message))||'unavailable')}
   rlBusy=false;schedule();if(rlAgain){rlAgain=false;reload()}
 }
 const soon=()=>{clearTimeout(rl);rl=setTimeout(reload,400)};

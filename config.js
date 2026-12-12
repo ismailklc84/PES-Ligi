@@ -5,6 +5,6 @@
 // Bu anahtar tarayıcı için yapılmıştır, burada durabilir.
 // "Secret key" (sb_secret_) ya da "service_role" anahtarını ASLA buraya yazma.
 window.PSL_CONFIG = {
-  url: 'https://yjaetbnsdvdfjcqhivqz.supabase.co/rest/v1/',
+  url: 'https://yjaetbnsdvdfjcqhivqz.supabase.co',
   anonKey: 'sb_publishable_GSmsOca7ey5Zld7Nl_U1ww_nTpzXYgh'
 };
