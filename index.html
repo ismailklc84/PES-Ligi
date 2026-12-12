@@ -565,7 +565,7 @@ const D=path=>{const k=path.indexOf('/'),col=path.slice(0,k),id=path.slice(k+1);
 /* ---------- admin ---------- */
 function openLogin(){
   if(!S.sb){toast('Veritabanına bağlı değil.');return}
-  modal(`<h3>Yönetici girişi</h3><form data-form="login"><label for="em">E-posta</label><input type="email" id="em" autocomplete="username"><label for="pw">Şifre</label><input type="password" id="pw" autocomplete="current-password"><p class="err" id="merr"></p><div class="row"><button class="pri" type="submit">Giriş yap</button><button type="button" data-act="close">Vazgeç</button></div></form>`);
+  modal(`<h3>Yönetici girişi</h3><form data-form="login"><label for="em">Kullanıcı adı</label><input type="text" id="em" autocomplete="username" autocapitalize="none" spellcheck="false"><label for="pw">Şifre</label><input type="password" id="pw" autocomplete="current-password"><p class="err" id="merr"></p><div class="row"><button class="pri" type="submit">Giriş yap</button><button type="button" data-act="close">Vazgeç</button></div></form>`);
 }
 function setPwModal(){
   modal(`<h3>Şifreyi değiştir</h3><p class="small">Yeni şifreyi iki kez yaz. En az 8 karakter.</p><form data-form="setpw"><label for="pw1">Yeni şifre</label><input type="password" id="pw1" autocomplete="new-password"><label for="pw2">Yeni şifre (tekrar)</label><input type="password" id="pw2" autocomplete="new-password"><p class="err" id="merr"></p><div class="row"><button class="pri" type="submit">Kaydet</button><button type="button" data-act="close">Vazgeç</button></div></form>`);
@@ -575,11 +575,12 @@ async function checkAdmin(session){
   const r=await S.sb.rpc('is_admin');S.admin=!r.error&&r.data===true;schedule();return S.admin;
 }
 async function doLogin(){
-  const email=$('#em').value.trim(),password=$('#pw').value,err=$('#merr');
-  if(!email||!password){err.textContent='E-posta ve şifreyi yaz.';return}
+  const user=$('#em').value.trim().toLowerCase(),password=$('#pw').value,err=$('#merr');
+  if(!user||!password){err.textContent='Kullanıcı adını ve şifreyi yaz.';return}
+  const email=user.includes('@')?user:user+'@'+(CFG.loginDomain||'example.com');
   err.textContent='Giriş yapılıyor…';
   const r=await S.sb.auth.signInWithPassword({email,password});
-  if(r.error){err.textContent='E-posta ya da şifre yanlış.';return}
+  if(r.error){err.textContent='Kullanıcı adı ya da şifre yanlış.';return}
   if(!await checkAdmin(r.data.session)){await S.sb.auth.signOut();err.textContent='Bu hesap yönetici olarak tanımlı değil.';return}
   closeModal();toast('Yönetici modu açık.');render();
 }

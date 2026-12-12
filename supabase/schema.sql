@@ -52,5 +52,5 @@ exception when duplicate_object then null; when undefined_object then null;
 end $$;
 
 -- SON ADIM: Authentication > Users'ta kendi kullanıcını oluşturduktan sonra
--- aşağıdaki satırdaki e-postayı kendi e-postanla değiştirip çalıştır:
--- insert into public.admins (user_id) select id from auth.users where email = 'SENIN_EPOSTAN' on conflict do nothing;
+-- aşağıdaki satırı çalıştır (kullanıcı adı fenc ise adres fenc@example.com):
+-- insert into public.admins (user_id) select id from auth.users where email = 'fenc@example.com' on conflict do nothing;
