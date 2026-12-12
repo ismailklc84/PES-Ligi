@@ -13,7 +13,7 @@ Arkadaşlarla PlayStation futbol akşamları için lig sitesi. Herkesin eşit ma
 3. Authentication > Users > Add user ile kendi e-posta ve şifreni ekle ("Auto confirm" açık olsun).
 4. `schema.sql` dosyasının sonundaki `insert into public.admins ...` satırını kendi e-postanla çalıştır.
 5. İstersen Authentication > Sign In / Providers'ta yeni kayıtları kapat. Kapatmasan da başkaları yalnızca okuyabilir.
-6. Project Settings > API'den "Project URL" ve "anon public" anahtarını `config.js` dosyasına yaz. `service_role` / secret anahtarını asla yazma.
+6. Projede üstteki **Connect** düğmesinden (ya da Settings > API Keys'ten) "Project URL" ve **Publishable key** (`sb_publishable_` ile başlar, eski adı "anon public") değerlerini `config.js` dosyasına yaz. **Secret key** (`sb_secret_`) ya da `service_role` anahtarını asla yazma.
 7. Repo Settings > Pages: "Deploy from a branch", `main` ve `/ (root)`.
 
 Site adresi: `https://<kullanıcı-adı>.github.io/PES-Ligi/`

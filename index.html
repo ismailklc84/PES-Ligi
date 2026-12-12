@@ -317,7 +317,7 @@ function countChips(n,ts,cur,act){
 
 /* ---------- views ---------- */
 function vLoading(){
-  if(S.noDb)return `<section class="band"><div class="wrap"><h1>Site henüz veritabanına bağlanmadı</h1><p class="kick">config.js dosyasındaki Supabase adresi ve anahtarı boş. Kurulum adımları README dosyasında.</p></div></section>`;
+  if(S.noDb)return `<section class="band"><div class="wrap"><h1>Site henüz veritabanına bağlanmadı</h1><p class="kick">${S.noDb==='lib'?'Veritabanı kütüphanesi yüklenemedi. Sayfayı yenile.':'config.js dosyasındaki Supabase adresi ya da anahtarı boş. Dosyayı yeni güncellediysen birkaç dakika bekleyip sayfayı yenile (Ctrl+F5 ya da Cmd+Shift+R).'}</p></div></section>`;
   if(S.err)return `<section class="band"><div class="wrap"><h1>Veriler şu an okunamadı</h1><p class="kick">Bağlantı kesildi (${esc(S.err)}). Sayfayı daha sonra yeniden aç.</p></div></section>`;
   return `<section class="band"><div class="wrap"><h1>Lig yükleniyor…</h1><p class="kick">${S.slow?'Veriler beklenenden yavaş geliyor; bağlantını kontrol et.':'Fikstür, skorlar ve puan durumu birazdan burada.'}</p></div></section>`;
 }
@@ -696,6 +696,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='np-na
 /* ---------- boot ---------- */
 route();
 const CFG=window.PSL_CONFIG||{};
+const SB_URL=String(CFG.url||'').trim().replace(/\/+$/,'').replace(/\/(rest|auth)\/v1$/,'').replace(/\/+$/,''),SB_KEY=String(CFG.anonKey||CFG.publishableKey||CFG.key||'').trim();
 async function fetchAll(){
   const rows=[];let from=0;
   for(;;){const r=await S.sb.from('docs').select('col,id,data').order('col').order('id').range(from,from+999);if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<1000)break;from+=1000}
@@ -711,9 +712,10 @@ async function reload(){
   rlBusy=false;schedule();if(rlAgain){rlAgain=false;reload()}
 }
 const soon=()=>{clearTimeout(rl);rl=setTimeout(reload,400)};
-if(!window.supabase||!CFG.url||!CFG.anonKey){S.noDb=true;render()}
+if(!window.supabase||!window.supabase.createClient){S.noDb='lib';render()}
+else if(!SB_URL||!SB_KEY){S.noDb='cfg';render()}
 else{
-  S.sb=window.supabase.createClient(CFG.url,CFG.anonKey,{auth:{persistSession:true,autoRefreshToken:true}});
+  S.sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
   S.db=S.sb;
   const t=setTimeout(()=>{S.slow=true;schedule()},10000);
   reload().then(()=>clearTimeout(t));
