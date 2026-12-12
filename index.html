@@ -123,7 +123,41 @@ summary::before{content:"▸";color:var(--mut)}details[open] summary::before{con
 .balance{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .balance span{background:var(--soft);border-radius:8px;padding:4px 10px;font-size:14px}
 footer{color:var(--mut);font-size:13px;padding:20px 0 40px}
-@media(max-width:600px){table{font-size:13px}th,td{padding:7px 4px}.fx li{grid-template-columns:24px minmax(0,1fr) auto minmax(0,1fr);gap:6px}.fx .t{font-size:14px}.bar{grid-template-columns:80px minmax(0,1fr) 60px}}
+.gone{color:var(--mut)}
+.bar>span:first-child,.div>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st td:nth-child(2){white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+.mx th{white-space:nowrap}
+.plrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.plrow input{flex:1 1 160px}
+@media(max-width:600px){
+.wrap{padding:0 12px}
+header .wrap{gap:8px;padding-top:8px;padding-bottom:0}
+.logo{font-size:23px}.logo svg{width:24px;height:24px}
+nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px 8px;width:calc(100% + 24px)}
+nav::-webkit-scrollbar{display:none}
+nav a{padding:8px 10px;font-size:14px;white-space:nowrap;flex:none}
+.who{font-size:12px;padding:5px 9px}
+.band{padding:18px 0 20px}
+.board{padding:14px;border-radius:14px}
+.vs{gap:8px}.vs .team{font-size:22px}.vs b{font-size:28px}
+.vs .pn,.fx .pn,.res .pn{display:block}.vs .amp,.fx .amp,.res .amp{display:none}
+main{padding:18px 0 40px}
+.grid{gap:16px}.card{padding:14px;border-radius:14px}.card+.card{margin-top:16px}
+h2{font-size:24px}h3{font-size:19px}
+table{font-size:13px}th,td{padding:7px 4px}
+.st th:nth-child(7),.st td:nth-child(7),.st th:nth-child(8),.st td:nth-child(8){display:none}
+.fx li{grid-template-columns:20px minmax(0,1fr) auto minmax(0,1fr);gap:6px;padding:10px 2px}
+.fx .t{font-size:14px;line-height:1.25}.fx .sc{min-width:0;font-size:21px}
+.scin{gap:3px}.scin input{width:44px;padding:8px 4px}
+.res li{grid-template-columns:18px minmax(0,1fr) 46px minmax(0,1fr);gap:6px;line-height:1.25;padding:4px 0;border-top:1px solid var(--line)}
+.bar{grid-template-columns:78px minmax(0,1fr) 54px;gap:8px}
+.div{grid-template-columns:78px minmax(0,1fr) minmax(0,1fr);gap:6px}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kpi{padding:12px}.kpi b{font-size:30px}
+.mx td,.mx th{min-width:44px;font-size:12px}
+svg.lc{height:230px}
+button{padding:9px 12px}
+.row{gap:8px}
+}
+@media(max-width:400px){.st th:nth-child(11),.st td:nth-child(11){display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -286,7 +320,7 @@ const VIEWS=['aksam','puan','tarihce','analiz','yonetim'];
 let view='aksam';
 
 const players=()=>Object.values(S.players).filter(p=>typeof p.name==='string').sort((a,b)=>(a.created||0)-(b.created||0));
-const nm=id=>esc(S.players[id]?.name||'?');
+const nm=id=>S.players[id]?esc(S.players[id].name||'?'):'<i class="gone">Silinen oyuncu</i>';
 const colorOf=id=>{const i=players().findIndex(p=>p.id===id);return COLORS[(i<0?0:i)%COLORS.length]};
 const validM=m=>Array.isArray(m.a)&&Array.isArray(m.b)&&typeof m.sessionId==='string';
 const sessions=()=>Object.values(S.sessions).filter(s=>Array.isArray(s.playerIds)).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||(a.created||0)-(b.created||0));
@@ -302,7 +336,8 @@ function errText(c){
   return 'Supabase\'e ulaşılamadı. İnternet bağlantını kontrol edip sayfayı yenile.';
 }
 const loaded=()=>S.ready.players&&S.ready.sessions&&S.ready.matches;
-const team=ids=>ids.map(nm).join(' & ');
+const team=ids=>ids.map(id=>esc(S.players[id]?.name||'Silinen oyuncu')).join(' & ');
+const teamH=ids=>ids.map(id=>`<span class="pn">${nm(id)}</span>`).join('<span class="amp"> & </span>');
 function histPartners(excludeSid){
   const h={};
   for(const m of allMatches())if(m.sessionId!==excludeSid&&isPlayed(m))for(const t of [m.a,m.b])if(t.length===2){const k=pairKey(t[0],t[1]);h[k]=(h[k]||0)+1}
@@ -330,7 +365,7 @@ function vLoading(){
 }
 function tableHtml(rows,opts={}){
   if(!rows.length)return `<p class="muted">Henüz oynanmış maç yok.</p>`;
-  return `<div class="scroll"><table><thead><tr><th>#</th><th>Oyuncu</th><th title="Oynanan">O</th><th title="Galibiyet">G</th><th title="Beraberlik">B</th><th title="Mağlubiyet">M</th><th title="Atılan gol">AG</th><th title="Yenilen gol">YG</th><th title="Averaj">AV</th><th>P</th>${opts.form?'<th>Form</th>':''}</tr></thead><tbody>${
+  return `<div class="scroll"><table class="st"><thead><tr><th>#</th><th>Oyuncu</th><th title="Oynanan">O</th><th title="Galibiyet">G</th><th title="Beraberlik">B</th><th title="Mağlubiyet">M</th><th title="Atılan gol">AG</th><th title="Yenilen gol">YG</th><th title="Averaj">AV</th><th>P</th>${opts.form?'<th>Form</th>':''}</tr></thead><tbody>${
     rows.map((r,i)=>`<tr class="${i===0?'lead':''}"><td class="pos">${i+1}</td><td><span class="dot" style="background:${colorOf(r.id)};margin:0 6px 0 0"></span>${nm(r.id)}</td><td>${r.o}</td><td>${r.g}</td><td>${r.b}</td><td>${r.m}</td><td>${r.ag}</td><td>${r.yg}</td><td>${r.ag-r.yg>0?'+':''}${r.ag-r.yg}</td><td class="pts">${r.p}</td>${opts.form?`<td>${r.form.slice(-5).map(f=>`<span class="dot ${f}" title="${f==='W'?'Galibiyet':f==='D'?'Beraberlik':'Mağlubiyet'}"></span>`).join('')}</td>`:''}</tr>`).join('')
   }</tbody></table></div>`;
 }
@@ -347,7 +382,7 @@ function fixRow(m,next){
     if(!p||S.editing===m.id)act=`<div class="act"><button class="pri" data-act="save" data-id="${esc(m.id)}">Skoru kaydet</button>${S.editing===m.id?`<button data-act="cancel-edit">Vazgeç</button><button class="dan" data-act="clear" data-id="${esc(m.id)}">Skoru sil</button>`:''}</div>`;
     else act=`<div class="act"><button class="lnk" data-act="edit" data-id="${esc(m.id)}">Skoru düzelt</button></div>`;
   }
-  return `<li class="${next?'next':''}"><span class="no">${m.order}</span><span class="t ${wa?'w':''}">${team(m.a)}</span><span class="sc">${scoreCell(m)}</span><span class="t r ${wb?'w':''}">${team(m.b)}</span>${act}</li>`;
+  return `<li class="${next?'next':''}"><span class="no">${m.order}</span><span class="t ${wa?'w':''}">${teamH(m.a)}</span><span class="sc">${scoreCell(m)}</span><span class="t r ${wb?'w':''}">${teamH(m.b)}</span>${act}</li>`;
 }
 function vAksam(){
   const act=activeSession();
@@ -363,7 +398,7 @@ function vAksam(){
   let h=`<section class="band"><div class="wrap"><p class="kick">Hafta ${weekNo(act.id)} · ${esc(fmtDate(act.date))} · ${act.playerIds.length} oyuncu · ${act.teamSize===1?'1v1':'2v2'}</p>`;
   if(next){
     const rest=act.playerIds.filter(p=>!next.a.includes(p)&&!next.b.includes(p));
-    h+=`<div class="board"><span class="tag">Sıradaki maç · ${next.order}. maç</span><div class="vs"><div class="team">${team(next.a)}</div><b>vs</b><div class="team">${team(next.b)}</div></div>${rest.length?`<p class="rest">Bu maçta bekleyenler: ${rest.map(nm).join(', ')}</p>`:''}</div>`;
+    h+=`<div class="board"><span class="tag">Sıradaki maç · ${next.order}. maç</span><div class="vs"><div class="team">${teamH(next.a)}</div><b>vs</b><div class="team">${teamH(next.b)}</div></div>${rest.length?`<p class="rest">Bu maçta bekleyenler: ${rest.map(nm).join(', ')}</p>`:''}</div>`;
   }else{
     h+=`<div class="board"><span class="tag">Tüm maçlar oynandı</span><div class="vs"><div class="team">${rows[0]?nm(rows[0].id):''}</div><b>${rows[0]?rows[0].p+' P':''}</b><div class="team">akşamın lideri</div></div>${S.admin?`<p class="rest">Akşamı bitirebilir ya da maç ekleyebilirsin.</p>`:''}</div>`;
   }
@@ -371,7 +406,7 @@ function vAksam(){
   h+=`<main><div class="wrap grid"><div><div class="card"><h2>Maç sırası</h2><ol class="fx">${ms.map(m=>fixRow(m,next&&m.id===next.id)).join('')}</ol>`;
   if(S.admin){
     const ea=equalAdds({present:act.playerIds.filter(p=>S.players[p]),teamSize:act.teamSize,prior:ms,base:act.base||{}},20)[0];
-    h+=`<div class="row" style="margin-top:14px">${ea?`<button data-act="addn" data-v="${ea.r}">${ea.r} maç ekle (herkes ${ea.each} olur)</button>`:''}<button data-act="add1">Sadece 1 maç ekle</button><button data-act="replan-open">Kalan maçları yeniden planla</button><button class="dan" data-act="finish">Akşamı bitir</button></div>`;
+    h+=`<div class="row" style="margin-top:14px">${ea?`<button data-act="addn" data-v="${ea.r}">${ea.r} maç ekle (herkes ${ea.each} olur)</button>`:''}<button data-act="add1">Sadece 1 maç ekle</button><button data-act="replan-open">Kalan maçları yeniden planla</button><button class="dan" data-act="finish">Akşamı bitir</button><button class="dan" data-act="reset">Akşamı sıfırla</button></div>`;
     if(S.replan)h+=replanPanel(act);
   }
   h+=`</div></div><div><div class="card"><h2>Akşamın puan durumu</h2>${tableHtml(rows,{form:true})}</div><div class="card"><h3>Akşamın dengesi</h3>${balanceHtml(act.playerIds,ms,act.teamSize,act.base)}</div></div></div></main>`;
@@ -421,7 +456,7 @@ function newSessionView(){
   h+=countChips(n,d.teamSize,d.count,'cnt')+`<p class="small ${ch.ok?'ok':'err'}" id="d-hint">${esc(ch.t)}</p><div class="row"><button class="pri" data-act="plan" ${n<d.teamSize*2?'disabled':''}>Fikstürü oluştur</button></div></div></div><div><div class="card"><h2>Önizleme</h2>`;
   if(d.plan){
     const ms=d.plan.map((m,i)=>({...m,order:i+1,id:'p'+i}));
-    h+=`<ol class="fx">${ms.map(m=>`<li><span class="no">${m.order}</span><span class="t">${team(m.a)}</span><span class="sc muted">vs</span><span class="t r">${team(m.b)}</span></li>`).join('')}</ol>${balanceHtml([...d.ids],ms,d.teamSize)}<div class="row"><button class="acc" data-act="start">Akşamı başlat</button><button data-act="plan">Yeniden karıştır</button></div>`;
+    h+=`<ol class="fx">${ms.map(m=>`<li><span class="no">${m.order}</span><span class="t">${teamH(m.a)}</span><span class="sc muted">vs</span><span class="t r">${teamH(m.b)}</span></li>`).join('')}</ol>${balanceHtml([...d.ids],ms,d.teamSize)}<div class="row"><button class="acc" data-act="start">Akşamı başlat</button><button data-act="plan">Yeniden karıştır</button></div>`;
   }else h+=`<p class="muted">Oyuncuları seçip “Fikstürü oluştur”a bas. Kaydetmeden önce burada görürsün.</p>`;
   return h+'</div></div></div></main>';
 }
@@ -446,7 +481,7 @@ function cumSeries(scope){
     for(const m of matchesOf(scope).filter(isPlayed)){steps.push([m]);labels.push(String(m.order))}
   }
   for(const st of steps)for(const m of st)for(const p of [...m.a,...m.b])ids.add(p);
-  const series=[...ids].map(id=>({id,name:S.players[id]?.name||'?',color:colorOf(id),v:[0]}));
+  const series=[...ids].map(id=>({id,name:S.players[id]?.name||'Silinen oyuncu',color:colorOf(id),v:[0]}));
   for(const st of steps){const t={};for(const r of standings(st))t[r.id]=r.p;for(const s of series)s.v.push(s.v[s.v.length-1]+(t[s.id]||0))}
   return {series,labels:['0',...labels]};
 }
@@ -469,7 +504,7 @@ function vTarihce(){
   if(!ss.length)h+=`<p class="muted">Henüz kayıtlı akşam yok.</p>`;
   for(const s of ss){
     const ms=matchesOf(s.id),rows=standings(ms);
-    h+=`<details ${s===ss[0]?'open':''}><summary>Hafta ${weekNo(s.id)} · ${esc(fmtDate(s.date))} <span class="muted small">${ms.filter(isPlayed).length} maç · ${s.playerIds.length} oyuncu${s.status==='active'?' · devam ediyor':''}</span>${rows[0]?`<span class="small">Birinci: <b>${nm(rows[0].id)}</b> (${rows[0].p} P)</span>`:''}</summary>${tableHtml(rows)}<h3 style="margin-top:14px">Skorlar</h3><ul class="res">${ms.filter(isPlayed).map(m=>`<li><span class="muted">${m.order}</span><span class="${m.ga>m.gb?'w':''}">${team(m.a)}</span><b>${m.ga} - ${m.gb}</b><span class="r ${m.gb>m.ga?'w':''}">${team(m.b)}</span></li>`).join('')||'<li class="muted">Skor yok</li>'}</ul>${S.admin?`<div class="row">${s.status==='done'?`<button data-act="reopen" data-id="${esc(s.id)}">Akşamı yeniden aç</button>`:''}<button class="dan" data-act="del-session" data-id="${esc(s.id)}">Bu akşamı sil</button></div>`:''}</details>`;
+    h+=`<details ${s===ss[0]?'open':''}><summary>Hafta ${weekNo(s.id)} · ${esc(fmtDate(s.date))} <span class="muted small">${ms.filter(isPlayed).length} maç · ${s.playerIds.length} oyuncu${s.status==='active'?' · devam ediyor':''}</span>${rows[0]?`<span class="small">Birinci: <b>${nm(rows[0].id)}</b> (${rows[0].p} P)</span>`:''}</summary>${tableHtml(rows)}<h3 style="margin-top:14px">Skorlar</h3><ul class="res">${ms.filter(isPlayed).map(m=>`<li><span class="muted">${m.order}</span><span class="${m.ga>m.gb?'w':''}">${teamH(m.a)}</span><b>${m.ga} - ${m.gb}</b><span class="r ${m.gb>m.ga?'w':''}">${teamH(m.b)}</span></li>`).join('')||'<li class="muted">Skor yok</li>'}</ul>${S.admin?`<div class="row">${s.status==='done'?`<button data-act="reopen" data-id="${esc(s.id)}">Akşamı yeniden aç</button>`:''}<button class="dan" data-act="del-session" data-id="${esc(s.id)}">Bu akşamı sil</button></div>`:''}</details>`;
   }
   return h+'</div></div></main>';
 }
@@ -517,7 +552,7 @@ function records(ms){
 function vYonetim(){
   let h=`<section class="band"><div class="wrap"><h1>Yönetim</h1><p class="kick">Oyuncu listesi, yönetici şifresi ve skor girişi yetkisi.</p></div></section><main><div class="wrap">`;
   if(!S.admin)return h+`<div class="card"><p>Skor girmek ve fikstür oluşturmak yöneticiye açık. Herkes puan durumunu, tarihçeyi ve analizi görebilir.</p><button class="pri" data-act="login">Yönetici girişi</button></div></div></main>`;
-  h+=`<div class="grid"><div class="card"><h2>Oyuncular</h2><div style="display:grid;gap:10px">${players().map(p=>`<div class="row"><input type="text" maxlength="30" id="pn-${esc(p.id)}" value="${esc(p.name)}" aria-label="Oyuncu adı" style="flex:1"><button data-act="rename" data-id="${esc(p.id)}">Kaydet</button><button data-act="toggle" data-id="${esc(p.id)}">${p.active===false?'Aktif yap':'Pasif yap'}</button></div>`).join('')||'<p class="muted">Henüz oyuncu yok.</p>'}</div><div class="row" style="margin-top:14px"><input type="text" id="np-name" maxlength="30" placeholder="Yeni oyuncu adı" aria-label="Yeni oyuncu adı"><button data-act="add-player">Oyuncu ekle</button></div><p class="small muted">Pasif oyuncular yeni akşam listesinde görünmez; geçmiş istatistikleri kalır.</p></div>`;
+  h+=`<div class="grid"><div class="card"><h2>Oyuncular</h2><div style="display:grid;gap:10px">${players().map(p=>`<div class="plrow"><input type="text" maxlength="30" id="pn-${esc(p.id)}" value="${esc(p.name)}" aria-label="Oyuncu adı"><button data-act="rename" data-id="${esc(p.id)}">Kaydet</button><button data-act="toggle" data-id="${esc(p.id)}">${p.active===false?'Aktif yap':'Pasif yap'}</button><button class="dan" data-act="del-player" data-id="${esc(p.id)}">Sil</button></div>`).join('')||'<p class="muted">Henüz oyuncu yok.</p>'}</div><div class="row" style="margin-top:14px"><input type="text" id="np-name" maxlength="30" placeholder="Yeni oyuncu adı" aria-label="Yeni oyuncu adı"><button data-act="add-player">Oyuncu ekle</button></div><p class="small muted">Pasif oyuncular yeni akşam listesinde görünmez; geçmiş istatistikleri kalır.</p></div>`;
   h+=`<div class="card"><h2>Yönetici şifresi</h2><p class="small">Giriş Supabase hesabıyla yapılır; şifre sitede ya da repoda tutulmaz.</p><button data-act="setpw">Şifreyi değiştir</button><h3 style="margin-top:20px">Oturum</h3><button data-act="logout">Yönetici modundan çık</button></div></div>`;
   return h+'</div></main>';
 }
@@ -662,6 +697,20 @@ async function finishSession(){
   const open=matchesOf(act.id).filter(m=>!isPlayed(m));
   if(await write(async()=>{for(const m of open)await D('matches/'+m.id).delete();await D('sessions/'+act.id).update({status:'done',endedAt:Date.now()})})){closeModal();toast('Akşam bitti. Puan durumu tarihçeye eklendi.');location.hash='#puan'}
 }
+async function resetSession(){
+  const act=activeSession();if(!act)return;
+  const ms=matchesOf(act.id),ids=new Set(act.playerIds.filter(id=>S.players[id])),ts=act.teamSize||2,date=act.date||today();
+  if(await write(async()=>{for(const m of ms)await D('matches/'+m.id).delete();await D('sessions/'+act.id).delete()})){
+    closeModal();S.replan=null;S.editing=null;
+    S.draft={date,ids,teamSize:ts,count:bestCount(ids.size,ts),plan:null};
+    location.hash='#aksam';toast('Akşam sıfırlandı. Gelenleri seçip fikstürü yeniden oluştur.');render();
+  }
+}
+async function delPlayer(id){
+  const act=activeSession();
+  if(act&&act.playerIds.includes(id)){closeModal();toast('Bu oyuncu devam eden akşamda. Önce akşamı bitir ya da sıfırla.');return}
+  if(await write(()=>D('players/'+id).delete())){closeModal();if(S.draft){S.draft.ids.delete(id);S.draft.plan=null;S.draft.count=bestCount(S.draft.ids.size,S.draft.teamSize)}toast('Oyuncu silindi.')}
+}
 async function delSession(sid){
   const ms=matchesOf(sid);
   if(await write(async()=>{for(const m of ms)await D('matches/'+m.id).delete();await D('sessions/'+sid).delete()})){closeModal();toast('Akşam silindi.')}
@@ -694,6 +743,10 @@ document.addEventListener('click',e=>{
   else if(a==='finish-do')finishSession();
   else if(a==='del-session')confirmBox('Akşamı sil','Bu akşamın bütün maçları ve skorları kalıcı olarak silinecek.','del-do',id,'Kalıcı olarak sil');
   else if(a==='del-do')delSession(id);
+  else if(a==='reset'){const act=activeSession(),n=matchesOf(act.id).filter(isPlayed).length;confirmBox('Akşamı sıfırla',`Bu akşamın fikstürü${n?` ve girilmiş ${n} skor`:''} silinecek. Aynı oyuncularla yeni fikstür ekranı açılacak.`,'reset-do','','Sıfırla')}
+  else if(a==='reset-do')resetSession();
+  else if(a==='del-player'){const p=S.players[id];if(!p)return;const act=activeSession();if(act&&act.playerIds.includes(id)){toast('Bu oyuncu devam eden akşamda. Önce akşamı bitir ya da sıfırla.');return}const n=allMatches().filter(m=>isPlayed(m)&&(m.a.includes(id)||m.b.includes(id))).length;confirmBox('Oyuncuyu sil',n?`${p.name} kalıcı olarak silinecek. Oynadığı ${n} maç tarihçede ve puanlarda "Silinen oyuncu" olarak kalır. Sadece listeden çıkarmak istersen "Pasif yap" yeterli.`:`${p.name} kalıcı olarak silinecek.`,'del-player-do',id,'Kalıcı olarak sil')}
+  else if(a==='del-player-do')delPlayer(id);
   else if(a==='reopen'){if(activeSession()){toast('Önce devam eden akşamı bitir.');return}write(()=>D('sessions/'+id).update({status:'active'})).then(ok=>{if(ok)location.hash='#aksam'})}
   else if(a==='sel'){S.sel[b.dataset.k]=b.dataset.v;render()}
   else if(a==='rename'){const v=($('#pn-'+CSS.escape(id))?.value||'').trim();if(!v){toast('Ad boş olamaz.');return}write(()=>D('players/'+id).update({name:v})).then(ok=>ok&&toast('Kaydedildi.'))}
