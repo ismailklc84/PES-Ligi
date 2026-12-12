@@ -372,7 +372,8 @@ function histPartners(excludeSid){
   for(const m of allMatches())if(m.sessionId!==excludeSid&&isPlayed(m))for(const t of [m.a,m.b])if(t.length===2){const k=pairKey(t[0],t[1]);h[k]=(h[k]||0)+1}
   return h;
 }
-const dur=c=>{const m=c*15,h=Math.floor(m/60),r=m%60;return (h?h+' sa':'')+(h&&r?' ':'')+(r?r+' dk':'')};
+const MATCH_MIN=20;
+const dur=c=>{const m=c*MATCH_MIN,h=Math.floor(m/60),r=m%60;return (h?h+' sa':'')+(h&&r?' ':'')+(r?r+' dk':'')};
 function spread(n,k,count){const t=count*k,e=Math.floor(t/n),x=t%n;return {e,x}}
 function countHint(n,ts,count){
   const k=ts*2;if(n<k)return {ok:false,t:`En az ${k} oyuncu seçmelisin.`};
